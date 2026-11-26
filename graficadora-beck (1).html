@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador — Automóvil con Amortiguamiento</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@300;500;700;900&display=swap');
+
+  :root {
+    --bg: #080C14;
+    --surface: #0F1520;
+    --surface2: #151D2B;
+    --border: #1E2A3A;
+    --border-glow: #1A3A5C;
+    --text: #C8D6E5;
+    --text-dim: #5A7089;
+    --cyan: #00D4FF;
+    --cyan-dim: rgba(0,212,255,0.15);
+    --green: #00FF88;
+    --green-dim: rgba(0,255,136,0.12);
+    --orange: #FF8A00;
+    --orange-dim: rgba(255,138,0,0.12);
+    --red: #FF4466;
+    --red-dim: rgba(255,68,102,0.12);
+    --purple: #A78BFA;
+    --purple-dim: rgba(167,139,250,0.12);
+    --yellow: #FBBF24;
+    --yellow-dim: rgba(251,191,36,0.12);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── Header ─── */
+  .header {
+    padding: 20px 28px 14px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #0D1422 0%, var(--bg) 100%);
+  }
+  .header h1 {
+    font-weight: 900;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--cyan), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .header .eq {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  /* ─── Layout ─── */
+  .app {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    min-height: calc(100vh - 72px);
+  }
+
+  /* ─── Sidebar ─── */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 18px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .param-group {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .param-group h3 {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+  }
+
+  .param-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .param-row label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    flex-shrink: 0;
+  }
+  .param-row label span {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-left: 4px;
+  }
+
+  .param-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .param-input-wrap input[type="range"] {
+    width: 90px;
+    -webkit-appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    outline: none;
+  }
+  .param-input-wrap input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--cyan);
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(0,212,255,0.4);
+  }
+  .param-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--cyan);
+    min-width: 52px;
+    text-align: right;
+  }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    flex: 1;
+    padding: 10px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .btn:hover { border-color: var(--cyan); background: var(--cyan-dim); }
+  .btn.primary {
+    background: linear-gradient(135deg, rgba(0,212,255,0.2), rgba(167,139,250,0.2));
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .btn.primary:hover { background: linear-gradient(135deg, rgba(0,212,255,0.35), rgba(167,139,250,0.35)); }
+  .btn.danger { border-color: var(--red); color: var(--red); }
+  .btn.danger:hover { background: var(--red-dim); }
+
+  /* Info panel */
+  .info-panel {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    line-height: 1.7;
+    color: var(--text-dim);
+  }
+  .info-panel .val { color: var(--cyan); font-weight: 600; }
+  .info-panel .label-tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    margin-right: 4px;
+  }
+  .tag-sub { background: var(--green-dim); color: var(--green); }
+  .tag-over { background: var(--red-dim); color: var(--red); }
+  .tag-crit { background: var(--yellow-dim); color: var(--yellow); }
+
+  /* ─── Main Canvas Area ─── */
+  .main {
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr 1fr;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  .scene-panel {
+    grid-column: 1 / -1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    height: 140px;
+  }
+
+  .chart-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .chart-panel h4 {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    padding-left: 4px;
+  }
+  .chart-panel canvas {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+  }
+
+  /* ─── Animation scene ─── */
+  #scene {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ─── Playback bar ─── */
+  .playback {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(15,21,32,0.85);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 14px;
+  }
+  .playback button {
+    background: none;
+    border: none;
+    color: var(--text);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: background 0.15s;
+  }
+  .playback button:hover { background: rgba(255,255,255,0.08); }
+  .playback .time-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    min-width: 60px;
+  }
+  .playback input[type="range"] {
+    width: 200px;
+    -webkit-appearance: none;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+  .playback input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--cyan);
+    cursor: pointer;
+  }
+
+  /* Speed selector */
+  .speed-sel {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--cyan);
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 4px;
+    cursor: pointer;
+  }
+  .speed-sel option { background: var(--surface); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+    .main { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Simulador de EDO — Automóvil con Amortiguamiento</h1>
+  <div class="eq">m·x'' + c·x' + k·x = F₀·e<sup>-γt</sup> &nbsp;|&nbsp; Transformada de Laplace + RK4 Numérico</div>
+</div>
+
+<div class="app">
+  <!-- ═══ SIDEBAR ═══ -->
+  <div class="sidebar">
+    <div class="param-group">
+      <h3>Parámetros Físicos</h3>
+      <div class="param-row">
+        <label>m <span>[kg]</span></label>
+        <div class="param-input-wrap">
+          <input type="range" id="sl_m" min="100" max="5000" step="50" value="1200">
+          <span class="param-val" id="v_m">1200</span>
+        </div>
+      </div>
+      <div class="param-row">
+        <label>c <span>[N·s/m]</span></label>
+        <div class="param-input-wrap">
+          <input type="range" id="sl_c" min="0" max="500" step="5" value="80">
+          <span class="param-val" id="v_c">80</span>
+        </div>
+      </div>
+      <div class="param-row">
+        <label>k <span>[N/m]</span></label>
+        <div class="param-input-wrap">
+          <input type="range" id="sl_k" min="10" max="2000" step="10" value="200">
+          <span class="param-val" id="v_k">200</span>
+        </div>
+      </div>
+      <div class="param-row">
+        <label>F₀ <span>[N]</span></label>
+        <div class="param-input-wrap">
+          <input type="range" id="sl_F0" min="0" max="3000" step="50" value="600">
+          <span class="param-val" id="v_F0">600</span>
+        </div>
+      </div>
+      <div class="param-row">
+        <label>γ <span>[1/s]</span></label>
+        <div class="param-input-wrap">
+          <input type="range" id="sl_gamma" min="0.1" max="10" step="0.1" value="2">
+          <span class="param-val" id="v_gamma">2.0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="param-group">
+      <h3>Condiciones Iniciales</h3>
+      <div class="param-row">
+        <label>x(0) <span>[m]</span></label>
+        <div class="param-input-wrap">
+          <input type="range" id="sl_x0" min="-10" max="10" step="0.5" value="0">
+          <span class="param-val" id="v_x0">0.0</span>
+        </div>
+      </div>
+      <div class="param-row">
+        <label>v(0) <span>[m/s]</span></label>
+        <div class="param-input-wrap">
+          <input type="range" id="sl_v0" min="-10" max="10" step="0.5" value="4">
+          <span class="param-val" id="v_v0">4.0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="param-group">
+      <h3>Simulación</h3>
+      <div class="param-row">
+        <label>T final <span>[s]</span></label>
+        <div class="param-input-wrap">
+          <input type="range" id="sl_tf" min="10" max="300" step="10" value="120">
+          <span class="param-val" id="v_tf">120</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn primary" id="btnRun">▶ Simular</button>
+      <button class="btn danger" id="btnReset">↺ Reset</button>
+    </div>
+
+    <div class="info-panel" id="infoPanel">
+      Presiona <b style="color:var(--cyan)">Simular</b> para calcular.
+    </div>
+  </div>
+
+  <!-- ═══ MAIN ═══ -->
+  <div class="main">
+    <div class="scene-panel">
+      <canvas id="scene"></canvas>
+      <div class="playback">
+        <button id="btnPlay" title="Play/Pause">▶</button>
+        <button id="btnStepB" title="Retroceder">⏮</button>
+        <input type="range" id="scrubber" min="0" max="1000" value="0">
+        <button id="btnStepF" title="Avanzar">⏭</button>
+        <span class="time-label" id="timeLabel">t = 0.0 s</span>
+        <select class="speed-sel" id="speedSel">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="chart-panel">
+      <h4>Posición x(t)</h4>
+      <canvas id="chartX"></canvas>
+    </div>
+    <div class="chart-panel">
+      <h4>Velocidad v(t)</h4>
+      <canvas id="chartV"></canvas>
+    </div>
+    <div class="chart-panel">
+      <h4>Diagrama de Fase (x, v)</h4>
+      <canvas id="chartPhase"></canvas>
+    </div>
+    <div class="chart-panel">
+      <h4>Fuerzas</h4>
+      <canvas id="chartForce"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+// NUMERICAL ENGINE — RK4 Integrator
+// ══════════════════════════════════════════════════════════════════
+
+function solveODE(params) {
+  const { m, c, k, F0, gamma, x0, v0, tFinal } = params;
+  const N = 4000;
+  const dt = tFinal / N;
+  const t = new Float64Array(N + 1);
+  const x = new Float64Array(N + 1);
+  const v = new Float64Array(N + 1);
+
+  t[0] = 0; x[0] = x0; v[0] = v0;
+
+  // dx/dt = v,  dv/dt = (F0*exp(-gamma*t) - c*v - k*x) / m
+  function f_v(ti, xi, vi) {
+    return (F0 * Math.exp(-gamma * ti) - c * vi - k * xi) / m;
+  }
+
+  for (let i = 0; i < N; i++) {
+    const ti = t[i], xi = x[i], vi = v[i];
+
+    const k1x = vi;
+    const k1v = f_v(ti, xi, vi);
+
+    const k2x = vi + 0.5 * dt * k1v;
+    const k2v = f_v(ti + 0.5 * dt, xi + 0.5 * dt * k1x, vi + 0.5 * dt * k1v);
+
+    const k3x = vi + 0.5 * dt * k2v;
+    const k3v = f_v(ti + 0.5 * dt, xi + 0.5 * dt * k2x, vi + 0.5 * dt * k2v);
+
+    const k4x = vi + dt * k3v;
+    const k4v = f_v(ti + dt, xi + dt * k3x, vi + dt * k3v);
+
+    t[i + 1] = ti + dt;
+    x[i + 1] = xi + (dt / 6) * (k1x + 2 * k2x + 2 * k3x + k4x);
+    v[i + 1] = vi + (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
+  }
+
+  return { t, x, v, N: N + 1, dt };
+}
+
+
+// ══════════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════════
+
+let sol = null;
+let animFrame = 0;
+let playing = false;
+let animRAF = null;
+let lastAnimTime = 0;
+let speed = 1;
+
+const DEFAULTS = { m:1200, c:80, k:200, F0:600, gamma:2, x0:0, v0:4, tFinal:120 };
+
+function getParams() {
+  return {
+    m: +document.getElementById('sl_m').value,
+    c: +document.getElementById('sl_c').value,
+    k: +document.getElementById('sl_k').value,
+    F0: +document.getElementById('sl_F0').value,
+    gamma: +document.getElementById('sl_gamma').value,
+    x0: +document.getElementById('sl_x0').value,
+    v0: +document.getElementById('sl_v0').value,
+    tFinal: +document.getElementById('sl_tf').value,
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════
+// SLIDER WIRING
+// ══════════════════════════════════════════════════════════════════
+
+const sliders = [
+  ['sl_m','v_m',0], ['sl_c','v_c',0], ['sl_k','v_k',0],
+  ['sl_F0','v_F0',0], ['sl_gamma','v_gamma',1],
+  ['sl_x0','v_x0',1], ['sl_v0','v_v0',1], ['sl_tf','v_tf',0]
+];
+
+sliders.forEach(([sid, vid, dec]) => {
+  const sl = document.getElementById(sid);
+  const vl = document.getElementById(vid);
+  sl.addEventListener('input', () => {
+    vl.textContent = (+sl.value).toFixed(dec);
+  });
+});
+
+
+// ══════════════════════════════════════════════════════════════════
+// CHARTING — lightweight canvas plotting
+// ══════════════════════════════════════════════════════════════════
+
+function setupCanvas(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return { ctx, w: rect.width, h: rect.height };
+}
+
+function drawChart(canvas, options) {
+  const { ctx, w, h } = setupCanvas(canvas);
+  const pad = { top: 8, right: 10, bottom: 28, left: 50 };
+  const pw = w - pad.left - pad.right;
+  const ph = h - pad.top - pad.bottom;
+
+  // Background
+  ctx.fillStyle = '#0F1520';
+  ctx.fillRect(0, 0, w, h);
+
+  if (!options.series || options.series.length === 0) return;
+
+  // Auto-range
+  let xMin = options.xMin, xMax = options.xMax, yMin = options.yMin, yMax = options.yMax;
+  if (xMin === undefined) {
+    xMin = Infinity; xMax = -Infinity;
+    options.series.forEach(s => { 
+      for(let i=0;i<s.xData.length;i++){
+        if(s.xData[i]<xMin)xMin=s.xData[i]; 
+        if(s.xData[i]>xMax)xMax=s.xData[i];
+      }
+    });
+  }
+  if (yMin === undefined) {
+    yMin = Infinity; yMax = -Infinity;
+    options.series.forEach(s => {
+      for(let i=0;i<s.yData.length;i++){
+        if(s.yData[i]<yMin)yMin=s.yData[i];
+        if(s.yData[i]>yMax)yMax=s.yData[i];
+      }
+    });
+    const margin = (yMax - yMin) * 0.12 || 1;
+    yMin -= margin; yMax += margin;
+  }
+
+  function tx(val) { return pad.left + ((val - xMin) / (xMax - xMin || 1)) * pw; }
+  function ty(val) { return pad.top + ph - ((val - yMin) / (yMax - yMin || 1)) * ph; }
+
+  // Grid
+  ctx.strokeStyle = '#1E2A3A';
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 4; i++) {
+    const yy = pad.top + (ph * i / 4);
+    ctx.beginPath(); ctx.moveTo(pad.left, yy); ctx.lineTo(pad.left + pw, yy); ctx.stroke();
+  }
+
+  // Zero line
+  if (yMin < 0 && yMax > 0) {
+    ctx.strokeStyle = '#2A3A4E';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.left, ty(0)); ctx.lineTo(pad.left + pw, ty(0)); ctx.stroke();
+  }
+
+  // Series
+  options.series.forEach(s => {
+    ctx.strokeStyle = s.color || '#58A6FF';
+    ctx.lineWidth = s.lineWidth || 1.8;
+    ctx.globalAlpha = s.alpha || 1;
+    ctx.beginPath();
+    let started = false;
+    const len = s.upTo !== undefined ? s.upTo : s.xData.length;
+    for (let i = 0; i < len; i++) {
+      const px = tx(s.xData[i]);
+      const py = ty(s.yData[i]);
+      if (!started) { ctx.moveTo(px, py); started = true; }
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
+
+  // Current point marker
+  if (options.marker !== undefined && options.series[0]) {
+    const s = options.series[0];
+    const mi = options.marker;
+    if (mi < s.xData.length) {
+      const mx = tx(s.xData[mi]);
+      const my = ty(s.yData[mi]);
+      ctx.beginPath();
+      ctx.arc(mx, my, 4, 0, Math.PI * 2);
+      ctx.fillStyle = s.color || '#00D4FF';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  // Axes labels
+  ctx.fillStyle = '#5A7089';
+  ctx.font = '10px JetBrains Mono';
+  ctx.textAlign = 'center';
+  ctx.fillText(options.xLabel || '', pad.left + pw / 2, h - 4);
+
+  // Y ticks
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const val = yMin + (yMax - yMin) * (1 - i / 4);
+    ctx.fillText(val.toFixed(1), pad.left - 6, pad.top + ph * i / 4 + 4);
+  }
+
+  // Legend
+  if (options.legend) {
+    ctx.font = '10px Outfit';
+    let lx = pad.left + 8;
+    options.legend.forEach((item, idx) => {
+      ctx.fillStyle = options.series[idx]?.color || '#fff';
+      ctx.fillRect(lx, pad.top + 4, 12, 3);
+      lx += 16;
+      ctx.fillStyle = '#5A7089';
+      ctx.fillText(item, lx, pad.top + 10);
+      lx += ctx.measureText(item).width + 14;
+    });
+  }
+}
+
+
+// ══════════════════════════════════════════════════════════════════
+// SCENE — Animated car with spring
+// ══════════════════════════════════════════════════════════════════
+
+function drawScene(frameIdx) {
+  const canvas = document.getElementById('scene');
+  const { ctx, w, h } = setupCanvas(canvas);
+
+  ctx.fillStyle = '#0A0F18';
+  ctx.fillRect(0, 0, w, h);
+
+  if (!sol) {
+    ctx.fillStyle = '#5A7089';
+    ctx.font = '14px Outfit';
+    ctx.textAlign = 'center';
+    ctx.fillText('Presiona "Simular" para comenzar', w / 2, h / 2);
+    return;
+  }
+
+  const idx = Math.min(frameIdx, sol.N - 1);
+  const xVal = sol.x[idx];
+  const vVal = sol.v[idx];
+  const tVal = sol.t[idx];
+  const p = getParams();
+  const Fext = p.F0 * Math.exp(-p.gamma * tVal);
+
+  // Scale: map x in meters to pixels
+  const groundY = h - 22;
+  const carW = 80, carH = 36;
+  const anchorX = 40;
+  const restX = w * 0.35;
+  const scale = Math.min(20, (w * 0.3) / (Math.max(Math.abs(arrayMin(sol.x)), Math.abs(arrayMax(sol.x))) || 5));
+  const carCenterX = restX + xVal * scale;
+  const carLeft = carCenterX - carW / 2;
+
+  // Ground
+  ctx.strokeStyle = '#2A3A4E';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(w, groundY); ctx.stroke();
+
+  // Ground ticks
+  ctx.strokeStyle = '#1E2A3A';
+  ctx.lineWidth = 0.5;
+  ctx.fillStyle = '#3A4A5E';
+  ctx.font = '9px JetBrains Mono';
+  ctx.textAlign = 'center';
+  for (let gx = -20; gx <= 20; gx += 2) {
+    const px = restX + gx * scale;
+    if (px > 30 && px < w - 10) {
+      ctx.beginPath(); ctx.moveTo(px, groundY); ctx.lineTo(px, groundY + 6); ctx.stroke();
+      if (gx % 4 === 0) ctx.fillText(gx + 'm', px, groundY + 16);
+    }
+  }
+
+  // Equilibrium marker
+  ctx.strokeStyle = '#00D4FF33';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(restX, groundY - 70); ctx.lineTo(restX, groundY); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#00D4FF66';
+  ctx.font = '9px JetBrains Mono';
+  ctx.fillText('x=0', restX, groundY - 74);
+
+  // Wall
+  ctx.fillStyle = '#1E2A3A';
+  ctx.fillRect(anchorX - 10, groundY - 65, 14, 65);
+  // Hatching
+  ctx.strokeStyle = '#3A4A5E';
+  ctx.lineWidth = 1;
+  for (let yy = groundY - 60; yy < groundY; yy += 8) {
+    ctx.beginPath(); ctx.moveTo(anchorX - 10, yy); ctx.lineTo(anchorX + 4, yy - 8); ctx.stroke();
+  }
+
+  // Spring
+  const springY = groundY - 30;
+  const springStartX = anchorX + 4;
+  const springEndX = carLeft;
+  const nCoils = 12;
+  const springLen = springEndX - springStartX;
+  ctx.strokeStyle = '#FBBF24';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(springStartX, springY);
+  const coilPts = nCoils * 4 + 1;
+  for (let i = 1; i <= coilPts; i++) {
+    const frac = i / coilPts;
+    const px = springStartX + frac * springLen;
+    const amp = 8 * Math.min(1, Math.abs(springLen) / 100);
+    const py = springY + amp * Math.sin(frac * nCoils * 2 * Math.PI);
+    ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Damper (parallel to spring)
+  const dampY = groundY - 50;
+  const dampMid = (springStartX + springEndX) / 2;
+  ctx.strokeStyle = '#FF446688';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(springStartX, dampY); ctx.lineTo(dampMid - 12, dampY); ctx.stroke();
+  ctx.strokeRect(dampMid - 12, dampY - 5, 24, 10);
+  ctx.beginPath(); ctx.moveTo(dampMid + 12, dampY); ctx.lineTo(springEndX, dampY); ctx.stroke();
+
+  // Car body
+  ctx.fillStyle = '#00D4FF';
+  ctx.beginPath();
+  ctx.roundRect(carLeft, groundY - carH - 14, carW, carH, 6);
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Window
+  ctx.fillStyle = '#0A1525';
+  ctx.beginPath();
+  ctx.roundRect(carLeft + carW * 0.5, groundY - carH - 8, carW * 0.35, carH * 0.55, 3);
+  ctx.fill();
+  ctx.strokeStyle = '#5A7089';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  // Wheels
+  const wheelR = 8;
+  [carLeft + 14, carLeft + carW - 14].forEach(wx => {
+    ctx.beginPath();
+    ctx.arc(wx, groundY - 6, wheelR, 0, Math.PI * 2);
+    ctx.fillStyle = '#1A2232';
+    ctx.fill();
+    ctx.strokeStyle = '#8899AA';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Force arrow
+  if (Fext > 0.5) {
+    const arrowLen = Math.min(80, Fext / p.F0 * 60);
+    const arrowX = carLeft + carW + 6;
+    const arrowY = groundY - carH / 2 - 10;
+    ctx.strokeStyle = '#00FF88';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(arrowX + arrowLen, arrowY); ctx.lineTo(arrowX, arrowY); ctx.stroke();
+    // Arrowhead
+    ctx.fillStyle = '#00FF88';
+    ctx.beginPath();
+    ctx.moveTo(arrowX, arrowY);
+    ctx.lineTo(arrowX + 8, arrowY - 4);
+    ctx.lineTo(arrowX + 8, arrowY + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.font = '11px JetBrains Mono';
+    ctx.fillText(`F=${Fext.toFixed(1)}N`, arrowX + arrowLen / 2, arrowY - 10);
+  }
+
+  // HUD
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 13px JetBrains Mono';
+  ctx.textAlign = 'right';
+  ctx.fillText(`t = ${tVal.toFixed(1)} s`, w - 16, 22);
+  ctx.fillStyle = '#8899AA';
+  ctx.font = '11px JetBrains Mono';
+  ctx.fillText(`x = ${xVal.toFixed(3)} m   v = ${vVal.toFixed(3)} m/s`, w - 16, 40);
+}
+
+function arrayMin(arr) { let m=arr[0]; for(let i=1;i<arr.length;i++) if(arr[i]<m)m=arr[i]; return m; }
+function arrayMax(arr) { let m=arr[0]; for(let i=1;i<arr.length;i++) if(arr[i]>m)m=arr[i]; return m; }
+
+
+// ══════════════════════════════════════════════════════════════════
+// RENDER ALL CHARTS
+// ══════════════════════════════════════════════════════════════════
+
+function renderAll(frameIdx) {
+  drawScene(frameIdx);
+
+  if (!sol) {
+    ['chartX','chartV','chartPhase','chartForce'].forEach(id => {
+      const c = document.getElementById(id);
+      const {ctx,w,h} = setupCanvas(c);
+      ctx.fillStyle='#0F1520'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='#5A7089'; ctx.font='12px Outfit'; ctx.textAlign='center';
+      ctx.fillText('Sin datos', w/2, h/2);
+    });
+    return;
+  }
+
+  const p = getParams();
+  const upTo = Math.min(frameIdx + 1, sol.N);
+
+  // Derived arrays (computed up to frameIdx for efficiency)
+  const tArr = sol.t;
+  const xArr = sol.x;
+  const vArr = sol.v;
+
+  const tSub = tArr.subarray(0, upTo);
+  const xSub = xArr.subarray(0, upTo);
+  const vSub = vArr.subarray(0, upTo);
+
+  // Position
+  drawChart(document.getElementById('chartX'), {
+    series: [
+      { xData: tArr, yData: xArr, color: '#1E2A3A', lineWidth: 1, alpha: 0.6 },
+      { xData: tSub, yData: xSub, color: '#00D4FF', lineWidth: 2 },
+    ],
+    marker: upTo - 1,
+    xLabel: 't [s]',
+    xMin: 0, xMax: tArr[tArr.length-1],
+  });
+
+  // Velocity
+  drawChart(document.getElementById('chartV'), {
+    series: [
+      { xData: tArr, yData: vArr, color: '#1E2A3A', lineWidth: 1, alpha: 0.6 },
+      { xData: tSub, yData: vSub, color: '#00FF88', lineWidth: 2 },
+    ],
+    marker: upTo - 1,
+    xLabel: 't [s]',
+    xMin: 0, xMax: tArr[tArr.length-1],
+  });
+
+  // Phase
+  drawChart(document.getElementById('chartPhase'), {
+    series: [
+      { xData: xArr, yData: vArr, color: '#1E2A3A', lineWidth: 1, alpha: 0.5 },
+      { xData: xSub, yData: vSub, color: '#A78BFA', lineWidth: 2 },
+    ],
+    marker: upTo - 1,
+    xLabel: 'x [m]',
+  });
+
+  // Forces
+  const Fext = new Float64Array(upTo);
+  const Fam = new Float64Array(upTo);
+  const Fre = new Float64Array(upTo);
+  for (let i = 0; i < upTo; i++) {
+    Fext[i] = p.F0 * Math.exp(-p.gamma * tArr[i]);
+    Fam[i] = -p.c * vArr[i];
+    Fre[i] = -p.k * xArr[i];
+  }
+  // Full-range forces for scale
+  const FextFull = new Float64Array(sol.N);
+  const FamFull = new Float64Array(sol.N);
+  const FreFull = new Float64Array(sol.N);
+  for (let i = 0; i < sol.N; i++) {
+    FextFull[i] = p.F0 * Math.exp(-p.gamma * tArr[i]);
+    FamFull[i] = -p.c * vArr[i];
+    FreFull[i] = -p.k * xArr[i];
+  }
+  let fMin = Infinity, fMax = -Infinity;
+  for (let i = 0; i < sol.N; i++) {
+    const vals = [FextFull[i], FamFull[i], FreFull[i]];
+    vals.forEach(vv => { if(vv<fMin)fMin=vv; if(vv>fMax)fMax=vv; });
+  }
+  const fm = (fMax-fMin)*0.1||10;
+
+  drawChart(document.getElementById('chartForce'), {
+    series: [
+      { xData: tSub, yData: Fext, color: '#FBBF24', lineWidth: 1.5 },
+      { xData: tSub, yData: Fam, color: '#FF4466', lineWidth: 1.5 },
+      { xData: tSub, yData: Fre, color: '#A78BFA', lineWidth: 1.5 },
+    ],
+    xLabel: 't [s]',
+    xMin: 0, xMax: tArr[tArr.length-1],
+    yMin: fMin - fm, yMax: fMax + fm,
+    legend: ['Ext.', 'Amort.', 'Rest.'],
+  });
+}
+
+
+// ══════════════════════════════════════════════════════════════════
+// SIMULATION & CLASSIFICATION
+// ══════════════════════════════════════════════════════════════════
+
+function runSimulation() {
+  stopAnim();
+  const p = getParams();
+  sol = solveODE(p);
+  animFrame = 0;
+
+  // Classification
+  const disc = p.c * p.c - 4 * p.m * p.k;
+  const omega0 = Math.sqrt(p.k / p.m);
+  const zeta = p.c / (2 * Math.sqrt(p.m * p.k));
+  let tipo, tag, tagClass;
+  if (disc < 0) { tipo = 'Subamortiguado'; tag = 'SUB'; tagClass = 'tag-sub'; }
+  else if (disc === 0) { tipo = 'Críticamente amortiguado'; tag = 'CRIT'; tagClass = 'tag-crit'; }
+  else { tipo = 'Sobreamortiguado'; tag = 'OVER'; tagClass = 'tag-over'; }
+
+  const omegaD = disc < 0 ? Math.sqrt(4*p.m*p.k - p.c*p.c)/(2*p.m) : 0;
+  const period = omegaD > 0 ? (2*Math.PI/omegaD) : Infinity;
+
+  document.getElementById('infoPanel').innerHTML = `
+    <span class="label-tag ${tagClass}">${tag}</span> ${tipo}<br>
+    ω₀ = <span class="val">${omega0.toFixed(4)}</span> rad/s<br>
+    ζ = <span class="val">${zeta.toFixed(4)}</span><br>
+    ${omegaD > 0 ? `ω_d = <span class="val">${omegaD.toFixed(4)}</span> rad/s<br>
+    T = <span class="val">${period.toFixed(2)}</span> s<br>` : ''}
+    Δ = c²−4mk = <span class="val">${disc.toFixed(1)}</span><br>
+    x_max = <span class="val">${arrayMax(sol.x).toFixed(3)}</span> m<br>
+    v_max = <span class="val">${arrayMax(sol.v).toFixed(3)}</span> m/s
+  `;
+
+  document.getElementById('scrubber').max = sol.N - 1;
+  document.getElementById('scrubber').value = 0;
+  renderAll(0);
+}
+
+
+// ══════════════════════════════════════════════════════════════════
+// PLAYBACK CONTROLS
+// ══════════════════════════════════════════════════════════════════
+
+function stopAnim() {
+  playing = false;
+  if (animRAF) cancelAnimationFrame(animRAF);
+  animRAF = null;
+  document.getElementById('btnPlay').textContent = '▶';
+}
+
+function togglePlay() {
+  if (!sol) return;
+  if (playing) { stopAnim(); return; }
+  playing = true;
+  document.getElementById('btnPlay').textContent = '⏸';
+  lastAnimTime = performance.now();
+  animLoop();
+}
+
+function animLoop() {
+  if (!playing || !sol) return;
+  const now = performance.now();
+  const elapsed = (now - lastAnimTime) / 1000;
+  lastAnimTime = now;
+
+  const dtSim = sol.t[sol.N - 1] / sol.N;
+  const framesToAdvance = Math.round((elapsed * speed) / dtSim);
+  animFrame = Math.min(animFrame + Math.max(1, framesToAdvance), sol.N - 1);
+
+  document.getElementById('scrubber').value = animFrame;
+  document.getElementById('timeLabel').textContent = `t = ${sol.t[animFrame].toFixed(1)} s`;
+  renderAll(animFrame);
+
+  if (animFrame >= sol.N - 1) { stopAnim(); return; }
+  animRAF = requestAnimationFrame(animLoop);
+}
+
+// Buttons
+document.getElementById('btnRun').addEventListener('click', runSimulation);
+document.getElementById('btnPlay').addEventListener('click', togglePlay);
+document.getElementById('btnReset').addEventListener('click', () => {
+  stopAnim();
+  Object.entries(DEFAULTS).forEach(([key, val]) => {
+    const sl = document.getElementById('sl_' + key.replace('tFinal','tf'));
+    if (!sl) return;
+    sl.value = val;
+    const vid = 'v_' + key.replace('tFinal','tf');
+    const vEl = document.getElementById(vid);
+    if (vEl) vEl.textContent = key === 'gamma' ? val.toFixed(1) : key === 'x0' || key === 'v0' ? val.toFixed(1) : val;
+  });
+  sol = null; animFrame = 0;
+  document.getElementById('infoPanel').innerHTML = 'Presiona <b style="color:var(--cyan)">Simular</b> para calcular.';
+  renderAll(0);
+});
+document.getElementById('btnStepB').addEventListener('click', () => {
+  if (!sol) return;
+  animFrame = Math.max(0, animFrame - Math.floor(sol.N / 100));
+  document.getElementById('scrubber').value = animFrame;
+  document.getElementById('timeLabel').textContent = `t = ${sol.t[animFrame].toFixed(1)} s`;
+  renderAll(animFrame);
+});
+document.getElementById('btnStepF').addEventListener('click', () => {
+  if (!sol) return;
+  animFrame = Math.min(sol.N - 1, animFrame + Math.floor(sol.N / 100));
+  document.getElementById('scrubber').value = animFrame;
+  document.getElementById('timeLabel').textContent = `t = ${sol.t[animFrame].toFixed(1)} s`;
+  renderAll(animFrame);
+});
+document.getElementById('scrubber').addEventListener('input', (e) => {
+  if (!sol) return;
+  animFrame = +e.target.value;
+  document.getElementById('timeLabel').textContent = `t = ${sol.t[animFrame].toFixed(1)} s`;
+  renderAll(animFrame);
+});
+document.getElementById('speedSel').addEventListener('change', (e) => {
+  speed = +e.target.value;
+});
+
+// ── Resize ──
+window.addEventListener('resize', () => { if (sol) renderAll(animFrame); else renderAll(0); });
+
+// ── Init ──
+renderAll(0);
+</script>
+</body>
+</html>
